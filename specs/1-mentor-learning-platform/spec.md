@@ -4,7 +4,7 @@
 **Status:** Draft
 **Created:** 2026-01-24
 **Last Updated:** 2026-01-31
-**Clarifications Resolved:** 2026-01-24, 2026-01-29, 2026-01-31 (3 sessions, multiple clarifications)
+**Clarifications Resolved:** 2026-01-24, 2026-01-29, 2026-01-31 (3 sessions, multiple clarifications including language management)
 **Implementation Plan:** `plan.md` (created 2026-01-29)
 **Registration Clarification Added:** 2026-01-24
 **Video Chat & Persistent Chat Clarification Added:** 2026-01-24
@@ -24,8 +24,8 @@
    * Step 2: User enters verification code from email or SMS
    * Step 3: Once verified, user chooses subscription package from available options with presented discounts on offer from inviting organizations
    * Step 4: User chooses what to learn (selects learning subjects and specifies skillLevel for each)
-   * Step 5: User chooses what to teach (selects teaching subjects and specifies skillLevel for each)
-   * Step 6: User completes optional fields that were skipped - lastName, nickname, profile, allow non-scheduled requests, schedule setting widget
+   * Step 5: User chooses what to teach (selects teaching subjects and specifies skillLevel for each, and optionally selects languages for each teaching subject)
+   * Step 6: User completes optional fields that were skipped - lastName, nickname, profile, allow non-scheduled requests, schedule setting widget, languages (selects languages and specifies spokenLevel, writtenLevel, and teachingLevel for each: beginner, intermediate, advanced, or expert)
    * Step 7: System explains ratings system and summarizes what the user has selected, instructs user that all selections can be changed in account settings
    * System validates registration key (checks if valid, unused, and not expired) before Step 1
    * System marks registration key as used after successful account creation
@@ -46,7 +46,9 @@
 4. **Requesting a Learning Session (Learner)**
    * Learner browses available teachers for a selected subject
    * Learner can filter teachers by skillLevel (beginner, intermediate, advanced, expert) for the subject
-   * Learner views teacher profiles, skillLevel, subject-specific ratings, and availability
+   * Learner can filter teachers by language and language proficiency level (spokenLevel, writtenLevel, or teachingLevel)
+   * Learner can filter teachers by subject-language combinations (e.g., teachers who teach Math in Spanish)
+   * Learner views teacher profiles, skillLevel, subject-specific ratings, languages, subject-language offerings, and availability
    * Learner requests a session (scheduled or ad-hoc based on teacher preference)
    * System checks learner has sufficient tokens
    * System creates session request and notifies teacher
@@ -140,6 +142,10 @@
 * User attempts to perform admin action without admin role (system prevents unauthorized actions)
 * Subject library is updated and user's selected subjects are removed (UserSubject records become invalid)
 * User attempts to select same subject for both learning and teaching with same skillLevel (system allows separate UserSubject records)
+* User selects languages but doesn't specify all three proficiency levels (system requires spokenLevel, writtenLevel, and teachingLevel for each language)
+* Language library is updated and user's selected languages are removed (UserLanguage records become invalid)
+* Teacher specifies languageIds for a teaching subject but doesn't have UserLanguage records for those languages (system validates and prevents invalid languageIds)
+* Teacher specifies languageIds for a teaching subject but removes UserLanguage records later (system handles orphaned languageIds references)
 * Teacher has no availability set and receives ad-hoc request (system allows if ad-hoc enabled)
 * User attempts registration with invalid registration key (system rejects registration)
 * User attempts registration with expired registration key (system rejects registration)
@@ -174,8 +180,8 @@
 * **Registration Step 2:** User enters verification code from email or SMS
 * **Registration Step 3:** Once verified, user chooses subscription package from available options with presented discounts on offer from inviting organizations
 * **Registration Step 4:** User chooses what to learn (selects learning subjects and specifies required skillLevel for each: beginner, intermediate, advanced, or expert)
-* **Registration Step 5:** User chooses what to teach (selects teaching subjects and specifies required skillLevel for each: beginner, intermediate, advanced, or expert)
-* **Registration Step 6:** User completes optional fields - lastName, nickname, profile, allow non-scheduled requests toggle, schedule setting widget
+* **Registration Step 5:** User chooses what to teach (selects teaching subjects and specifies required skillLevel for each: beginner, intermediate, advanced, or expert, and optionally selects languages for each teaching subject)
+* **Registration Step 6:** User completes optional fields - lastName, nickname, profile, allow non-scheduled requests toggle, schedule setting widget, languages (selects languages and specifies spokenLevel, writtenLevel, and teachingLevel for each: beginner, intermediate, advanced, or expert)
 * **Registration Step 7:** System explains ratings system and summarizes what the user has selected, instructs user that all selections can be changed in account settings
 * System presents subscription packages with applicable organization discounts during Step 3
 * System allows users to skip optional fields in Step 6 and complete them later in account settings
@@ -210,7 +216,7 @@
 
 ### FR-3: Subject/Category Library
 
-**Description:** Users select subjects they want to learn or teach from a curated library of allowable subjects. Each subject selection is stored as a UserSubject record with skillLevel, type (learning/teaching), optional description, and subject-specific rating.
+**Description:** Users select subjects they want to learn or teach from a curated library of allowable subjects. Each subject selection is stored as a UserSubject record with skillLevel, type (learning/teaching), optional description, optional languageIds (for teaching subjects), and subject-specific rating.
 
 **Acceptance Criteria:**
 
@@ -218,10 +224,15 @@
 * Users can browse and search the subject library
 * Users can select multiple subjects for learning, each requiring a skillLevel (beginner, intermediate, advanced, expert)
 * Users can select multiple subjects for teaching, each requiring a skillLevel (beginner, intermediate, advanced, expert)
+* For teaching subjects, users can optionally specify languageIds (array of language IDs) indicating which languages they can teach the subject in
+* If languageIds is not specified for a teaching subject, teacher can offer the subject in any language they know
 * Users can have separate UserSubject records for the same subject with different types (learning and teaching)
 * Users can optionally provide a description for each UserSubject record
 * System validates that teachers can only accept sessions for subjects they've selected to teach (have UserSubject record with type="teaching")
+* System validates that if languageIds is specified for a teaching subject, teacher must have UserLanguage records for those languages
 * System allows filtering/searching teachers by subject and by skillLevel
+* System allows filtering/searching teachers by language and by language proficiency level (spokenLevel, writtenLevel, or teachingLevel)
+* System allows filtering/searching teachers by subject-language combinations (teachers who teach a specific subject in a specific language)
 * Subject-specific ratings are calculated using weighted average method (favoring recent ratings) for each UserSubject record
 * Subject library can be updated by platform administrators
 
@@ -282,7 +293,9 @@
 **Acceptance Criteria:**
 
 * Learners can browse available teachers filtered by subject
-* Learners can view teacher profiles and availability
+* Learners can browse available teachers filtered by language and language proficiency level
+* Learners can browse available teachers filtered by subject-language combinations (e.g., teachers who teach Math in Spanish)
+* Learners can view teacher profiles, languages, subject-language offerings, and availability
 * Learners can request sessions (scheduled or ad-hoc based on teacher preference)
 * System validates learner has sufficient tokens before allowing request
 * Teachers receive notifications for session requests
@@ -392,6 +405,24 @@
 * Users receive notification when monthly tokens are allocated
 * Allocation occurs automatically without user action required
 
+### FR-14: Language Management
+
+**Description:** Users can specify languages they know (spoken or written) with separate proficiency levels for spoken, written, and teaching capabilities. Languages are separate from subjects and can be used to filter teachers.
+
+**Acceptance Criteria:**
+
+* System maintains a library of available languages (Language model)
+* Language library contains standard information about languages (name, ISO code, native name)
+* Users can select multiple languages during registration (optional, Step 6) or in account settings
+* For each selected language, users must specify three proficiency levels: spokenLevel, writtenLevel, and teachingLevel
+* Each proficiency level uses the same scale as subjects: beginner, intermediate, advanced, expert
+* Users can optionally provide a description for each UserLanguage record
+* Users can add, remove, or update languages, proficiency levels, and descriptions in account settings at any time
+* System allows filtering/searching teachers by language and by any proficiency level (spokenLevel, writtenLevel, or teachingLevel)
+* Language filtering can be combined with subject filtering when browsing teachers
+* Language library can be updated by platform administrators
+* Users can view their languages and proficiency levels in their profile
+
 ### FR-13: Account Settings Management
 
 **Description:** Users can manage their account settings through dedicated management screens. All information collected during registration can be modified in account settings.
@@ -400,8 +431,9 @@
 
 * System provides account settings management screens accessible from user account menu
 * Basic Info screen allows users to edit: email, phoneNumber, password, confirm password, SSO connections, lastName, nickname, profile
+* Languages screen allows users to manage: selected languages (add/remove UserLanguage records), update spokenLevel, writtenLevel, and teachingLevel for each language, update optional description for each language
 * Schedule screen allows users to configure: recurring weekly availability schedule (days and times), ad-hoc request acceptance setting (allow non-scheduled requests toggle), schedule setting widget for visual schedule management
-* Teaching screen allows users to manage: selected teaching subjects (add/remove UserSubject records with type="teaching"), update skillLevel and description for each teaching subject, teaching availability preferences
+* Teaching screen allows users to manage: selected teaching subjects (add/remove UserSubject records with type="teaching"), update skillLevel, languageIds, and description for each teaching subject, teaching availability preferences
 * Learning screen allows users to manage: selected learning subjects (add/remove UserSubject records with type="learning"), update skillLevel and description for each learning subject
 * Ratings Review screen displays: user's received ratings (studentRating and teacherRating aggregates), subject-specific ratings for each UserSubject record, rating history, individual session ratings, rating trends over time
 * Tokens screen displays: current token balance, token transaction history, purchase token call-to-action (CTA) button/link, token purchase flow access
@@ -416,7 +448,7 @@
 * 95% of session requests receive teacher response (accept/decline) within 24 hours
 * System supports 1,000 concurrent active sessions without performance degradation
 * Token transactions complete within 2 seconds of session completion
-* Users can browse and filter available teachers by subject and skillLevel in under 3 seconds
+* Users can browse and filter available teachers by subject, skillLevel, language, and language proficiency level in under 3 seconds
 * 90% of users successfully complete token purchases without errors
 * Monthly token allocations process successfully for 99% of active subscribers
 * Session cancellation rules are applied correctly 100% of the time based on timing
@@ -450,7 +482,7 @@
   * `adHocEnabled`: Boolean for ad-hoc acceptance (allow non-scheduled requests)
   * `studentRating`: Aggregate rating received as a learner (calculated from submitted teacherRating values)
   * `teacherRating`: Aggregate rating received as a teacher (calculated from submitted studentRating values)
-* **Relationships:** Belongs to many Organizations (through UserOrganization), has many Sessions (as learner or teacher), has many TokenTransactions, has many ChatStreams (as learner or teacher), has many SessionRatings (as rater or ratee), has many UserSubjects
+* **Relationships:** Belongs to many Organizations (through UserOrganization), has many Sessions (as learner or teacher), has many TokenTransactions, has many ChatStreams (as learner or teacher), has many SessionRatings (as rater or ratee), has many UserSubjects, has many UserLanguages
 
 ### Organization
 
@@ -573,9 +605,10 @@
   * `skillLevel`: Skill level for this subject (beginner, intermediate, advanced, expert) - required
   * `type`: Type of relationship (learning or teaching) - required
   * `description`: Optional user-provided description/details for this subject selection
+  * `languageIds`: Array of language IDs indicating which languages the teacher can teach this subject in (optional, applies only to type="teaching" records)
   * `rating`: Aggregate rating for this user-subject-type combination, calculated from session ratings using weighted average method (favoring recent ratings)
-* **Relationships:** Belongs to User, belongs to Subject
-* **Constraints:** Users can have multiple UserSubject records for the same subject with different types (e.g., learning Math at beginner level and teaching Math at advanced level)
+* **Relationships:** Belongs to User, belongs to Subject, references many Languages (through languageIds)
+* **Constraints:** Users can have multiple UserSubject records for the same subject with different types (e.g., learning Math at beginner level and teaching Math at advanced level). languageIds field applies only to UserSubject records with type="teaching". If languageIds is empty or not specified for a teaching subject, teacher can offer the subject in any language they know.
 
 ### RegistrationKey
 
@@ -592,6 +625,29 @@
   * `createdAt`: When the key was generated
 * **Relationships:** Optionally used by one User, created by Organization (typically App Staff)
 
+### Language
+
+* **Attributes:**
+  * `id`: Unique identifier
+  * `name`: Language name (e.g., "English", "Spanish", "French")
+  * `isoCode`: ISO 639 language code (optional, for standardization)
+  * `nativeName`: Native name of the language (optional)
+  * `isActive`: Whether language is available for selection
+* **Relationships:** Has many UserLanguages (selected by many Users)
+
+### UserLanguage
+
+* **Attributes:**
+  * `id`: Unique identifier
+  * `userId`: User who selected this language
+  * `languageId`: Language being selected
+  * `spokenLevel`: Spoken proficiency level (beginner, intermediate, advanced, expert) - required
+  * `writtenLevel`: Written proficiency level (beginner, intermediate, advanced, expert) - required
+  * `teachingLevel`: Teaching proficiency level (beginner, intermediate, advanced, expert) - required
+  * `description`: Optional user-provided description/details for this language selection
+* **Relationships:** Belongs to User, belongs to Language
+* **Constraints:** Users can have multiple UserLanguage records for different languages. Each language requires all three proficiency levels (spokenLevel, writtenLevel, teachingLevel) to be specified.
+
 ## Constraints
 
 * Users must be invited to create accounts (no open registration initially)
@@ -603,6 +659,8 @@
 * Organization role-based permissions must be enforced (admin vs member)
 * Sessions require both a learner and teacher to be active
 * Subject library is curated and controlled by platform administrators (users cannot create custom subjects)
+* Language library is curated and controlled by platform administrators (users cannot create custom languages)
+* Languages are separate from subjects and have distinct data models
 * Video and text chat capabilities require stable internet connection
 * Video chat requires adequate bandwidth and device capabilities (camera, microphone)
 * Text chat persists independently of video session availability
@@ -624,6 +682,7 @@
 * User authentication and authorization system
 * Organization administration interface for seat management and invitation management
 * Subject library management interface for platform administrators
+* Language library management interface for platform administrators
 * Chat persistence and storage system for maintaining chat history across sessions
 
 ## Assumptions
@@ -690,6 +749,13 @@
 * Q: Subject-specific rating calculation method → A: Subject-specific ratings use the same weighted average method as overall user ratings, favoring recent session ratings. Each UserSubject record maintains its own rating aggregate based on sessions for that specific subject and type combination.
 * Q: Description field constraints → A: Description field has no constraints - it can be any length and any format. It is optional and user-provided.
 * Q: Skill level in teacher matching → A: Yes, skillLevel is filterable/searchable when browsing teachers by subject. Learners can filter teachers by skillLevel (beginner, intermediate, advanced, expert) for a given subject.
+* Q: Relationship between languages and subjects → A: Languages are separate from subjects (distinct data model). Languages are not part of the subject library and have their own Language and UserLanguage models.
+* Q: Language skill levels → A: Languages use the same skill levels as subjects (beginner, intermediate, advanced, expert). No separate "few words" level for languages.
+* Q: Language selection in registration flow → A: Languages are optional and added to Step 6 (optional fields) along with other optional profile information.
+* Q: Spoken vs written language proficiency → A: UserLanguage model includes three separate skillLevel fields: spokenLevel, writtenLevel, and teachingLevel. Each field uses the same skill levels (beginner, intermediate, advanced, expert).
+* Q: Language filtering when finding teachers → A: Language filtering works by any level (spokenLevel, writtenLevel, or teachingLevel). Learners can filter teachers by language and any of these three proficiency levels.
+* Q: UserLanguage description field → A: UserLanguage model includes an optional description field for user-provided details about their language selection, similar to UserSubject description field.
+* Q: UserSubject languageIds field → A: UserSubject model includes an optional languageIds field (array of language IDs) that applies only to type="teaching" records. Teachers can specify which languages they can teach each subject in. If languageIds is empty or not specified, teacher can offer the subject in any language they know. System validates that teachers have UserLanguage records for specified languages.
 
 ## Open Questions
 

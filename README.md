@@ -23,4 +23,8 @@ samples, guidance on mobile development, and a full API reference.
 
 # TODO: See other frameworks and above abrstact packages
 
+# TODO: Subject ratings over time can suggest people graduate their subject or language.
+
+The combination of subjects
+
 https://github.com/livekit-examples/flutter-examples/blob/main/packages/rpc-demo/lib/main.dart

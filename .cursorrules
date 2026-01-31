@@ -1,0 +1,703 @@
+# Flutter Development Rules for AI Agents
+
+This file contains comprehensive rules and patterns for Flutter development optimized for AI agent consumption. Follow these patterns strictly when generating or modifying code.
+
+## Project Structure
+
+### Feature-First Architecture
+
+* Organize code by feature, not by technical layer
+* Each feature should be self-contained with its own presentation, domain, and data layers
+* Structure: `lib/features/{feature_name}/{layer}/`
+
+```
+lib/
+├── core/                    # Shared utilities, constants, base classes
+│   ├── router/             # go_router configuration
+│   ├── network/            # API clients, interceptors
+│   ├── errors/             # Error handling, exceptions
+│   ├── theme/              # App theme, colors, typography
+│   └── utils/              # Utility functions
+├── features/               # Feature modules
+│   └── {feature_name}/
+│       ├── data/           # Data sources, repositories, models
+│       │   ├── datasources/
+│       │   ├── models/
+│       │   └── repositories/
+│       ├── domain/         # Business logic, entities, use cases
+│       │   ├── entities/
+│       │   └── usecases/
+│       └── presentation/    # UI, widgets, providers
+│           ├── pages/
+│           ├── widgets/
+│           └── providers/
+└── shared/                 # Shared widgets, utilities across features
+```
+
+### File Naming Conventions
+
+* Use snake\_case for file names: `user_profile_page.dart`, `auth_provider.dart`
+* Match file name to primary class/entity: `UserProfilePage` → `user_profile_page.dart`
+* Suffix files by type:
+  * Pages: `*_page.dart`
+  * Widgets: `*_widget.dart` or descriptive name
+  * Providers: `*_provider.dart`
+  * Models: `*_model.dart` or `*_entity.dart`
+  * Repositories: `*_repository.dart`
+  * Services: `*_service.dart`
+
+## State Management with Riverpod
+
+### Provider Naming
+
+* Use descriptive names: `userProfileProvider`, `authStateProvider`
+* For notifiers: `{feature}NotifierProvider` (e.g., `userNotifierProvider`)
+* For simple values: `{feature}Provider` (e.g., `themeProvider`)
+* For families: `{feature}Provider.family` (e.g., `userByIdProvider`)
+
+### Provider Organization
+
+* Co-locate providers with the feature they serve
+* Place in `features/{feature}/presentation/providers/`
+* For shared providers, use `lib/core/providers/`
+* Export providers from a barrel file: `providers.dart`
+
+### Provider Patterns
+
+#### Simple Provider (Read-only)
+
+```dart
+final configProvider = Provider<AppConfig>((ref) {
+  return AppConfig.fromEnvironment();
+});
+```
+
+#### StateNotifier Pattern (Complex State)
+
+```dart
+@freezed
+class UserState with _$UserState {
+  const factory UserState.initial() = _Initial;
+  const factory UserState.loading() = _Loading;
+  const factory UserState.loaded(User user) = _Loaded;
+  const factory UserState.error(String message) = _Error;
+}
+
+class UserNotifier extends StateNotifier<UserState> {
+  UserNotifier(this._repository) : super(const UserState.initial());
+
+  final UserRepository _repository;
+
+  Future<void> loadUser(String id) async {
+    state = const UserState.loading();
+    try {
+      final user = await _repository.getUser(id);
+      state = UserState.loaded(user);
+    } catch (e) {
+      state = UserState.error(e.toString());
+    }
+  }
+}
+
+final userNotifierProvider = StateNotifierProvider<UserNotifier, UserState>((ref) {
+  return UserNotifier(ref.read(userRepositoryProvider));
+});
+```
+
+#### AsyncNotifier Pattern (Async Operations)
+
+```dart
+class UserAsyncNotifier extends AsyncNotifier<User> {
+  @override
+  Future<User> build() async {
+    final userId = ref.read(authProvider).userId;
+    return ref.read(userRepositoryProvider).getUser(userId);
+  }
+
+  Future<void> updateUser(User user) async {
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(() async {
+      return ref.read(userRepositoryProvider).updateUser(user);
+    });
+  }
+}
+
+final userAsyncNotifierProvider = AsyncNotifierProvider<UserAsyncNotifier, User>(() {
+  return UserAsyncNotifier();
+});
+```
+
+### Provider Best Practices
+
+* Always use `ref.read()` for one-time reads (callbacks, event handlers)
+* Use `ref.watch()` in build methods to react to changes
+* Use `ref.listen()` for side effects (navigation, showing dialogs)
+* Dispose resources properly using `ref.onDispose()`
+* Never mutate state directly - always create new instances
+
+## Routing with go\_router
+
+### Route Organization
+
+* Define all routes in `lib/core/router/app_router.dart`
+* Use route constants for path names
+* Group routes by feature when possible
+
+### Route Definition Pattern
+
+```dart
+// lib/core/router/app_router.dart
+import 'package:go_router/go_router.dart';
+
+class AppRoutes {
+  static const String home = '/';
+  static const String login = '/login';
+  static const String profile = '/profile';
+  static const String settings = '/settings';
+}
+
+final appRouter = GoRouter(
+  initialLocation: AppRoutes.home,
+  routes: [
+    GoRoute(
+      path: AppRoutes.home,
+      name: 'home',
+      builder: (context, state) => const HomePage(),
+    ),
+    GoRoute(
+      path: AppRoutes.login,
+      name: 'login',
+      builder: (context, state) => const LoginPage(),
+      redirect: (context, state) {
+        final isAuthenticated = ref.read(authProvider).isAuthenticated;
+        return isAuthenticated ? AppRoutes.home : null;
+      },
+    ),
+    GoRoute(
+      path: AppRoutes.profile,
+      name: 'profile',
+      builder: (context, state) => const ProfilePage(),
+    ),
+  ],
+  errorBuilder: (context, state) => ErrorPage(error: state.error),
+);
+```
+
+### Navigation Patterns
+
+* Use `context.go()` for navigation that replaces the stack
+* Use `context.push()` for navigation that adds to the stack
+* Use `context.pop()` to go back
+* Use named routes: `context.goNamed('profile')`
+* Pass parameters via `extra` or path parameters
+
+```dart
+// Navigation examples
+context.go(AppRoutes.profile);
+context.pushNamed('profile', extra: user);
+context.pop();
+```
+
+### Route Guards and Redirects
+
+* Implement authentication checks in route `redirect` callbacks
+* Use providers to check auth state: `ref.read(authProvider).isAuthenticated`
+* Return `null` to allow navigation, return path string to redirect
+
+## Code Generation with Freezed
+
+### Model Definition Pattern
+
+* Use `@freezed` for all data models
+* Always include `part` files for generated code
+* Use `@JsonSerializable()` for JSON serialization
+
+```dart
+// user_model.dart
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'user_model.freezed.dart';
+part 'user_model.g.dart';
+
+@freezed
+class UserModel with _$UserModel {
+  const factory UserModel({
+    required String id,
+    required String email,
+    required String name,
+    String? avatarUrl,
+    @JsonKey(name: 'created_at') required DateTime createdAt,
+  }) = _UserModel;
+
+  factory UserModel.fromJson(Map<String, dynamic> json) =>
+      _$UserModelFromJson(json);
+}
+```
+
+### Union Types for State Management
+
+* Use union types for state that can be in multiple states
+* Prefer sealed classes/union types over enums for complex state
+
+```dart
+@freezed
+sealed class ApiState<T> with _$ApiState<T> {
+  const factory ApiState.initial() = _Initial<T>;
+  const factory ApiState.loading() = _Loading<T>;
+  const factory ApiState.success(T data) = _Success<T>;
+  const factory ApiState.error(String message, [StackTrace? stackTrace]) = _Error<T>;
+}
+
+// Usage
+state.when(
+  initial: () => const SizedBox(),
+  loading: () => const CircularProgressIndicator(),
+  success: (data) => DataWidget(data: data),
+  error: (message, _) => ErrorWidget(message: message),
+);
+```
+
+### Freezed Best Practices
+
+* Always run `flutter pub run build_runner build --delete-conflicting-outputs` after changes
+* Use `@Default()` for optional fields with default values
+* Use `@JsonKey()` to map JSON keys to Dart properties
+* Mark nullable fields with `?` when they may be absent
+* Use `const` constructors when possible
+
+## Network Communication
+
+### HTTP REST API Patterns
+
+#### Repository Pattern
+
+* Create repositories for each feature's data access
+* Repositories should be abstract in domain layer, concrete in data layer
+* Use dependency injection via Riverpod
+
+```dart
+// domain/repositories/user_repository.dart
+abstract class UserRepository {
+  Future<User> getUser(String id);
+  Future<List<User>> getUsers();
+  Future<User> createUser(CreateUserRequest request);
+  Future<User> updateUser(String id, UpdateUserRequest request);
+  Future<void> deleteUser(String id);
+}
+
+// data/repositories/user_repository_impl.dart
+@riverpod
+UserRepository userRepository(UserRepositoryRef ref) {
+  return UserRepositoryImpl(ref.read(apiClientProvider));
+}
+
+class UserRepositoryImpl implements UserRepository {
+  final ApiClient _apiClient;
+
+  UserRepositoryImpl(this._apiClient);
+
+  @override
+  Future<User> getUser(String id) async {
+    try {
+      final response = await _apiClient.get('/users/$id');
+      return UserModel.fromJson(response.data).toEntity();
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  // ... other methods
+}
+```
+
+#### API Client Setup
+
+* Use Dio for HTTP requests (preferred) or http package
+* Create base API client with interceptors
+* Handle authentication, logging, error transformation
+
+```dart
+// core/network/api_client.dart
+@riverpod
+Dio apiClient(ApiClientRef ref) {
+  final dio = Dio(BaseOptions(
+    baseUrl: AppConfig.apiBaseUrl,
+    connectTimeout: const Duration(seconds: 30),
+    receiveTimeout: const Duration(seconds: 30),
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+  ));
+
+  // Add interceptors
+  dio.interceptors.add(AuthInterceptor(ref));
+  dio.interceptors.add(LoggingInterceptor());
+  dio.interceptors.add(ErrorInterceptor());
+
+  return dio;
+}
+
+// Auth interceptor example
+class AuthInterceptor extends Interceptor {
+  final Ref _ref;
+
+  AuthInterceptor(this._ref);
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final token = _ref.read(authTokenProvider);
+    if (token != null) {
+      options.headers['Authorization'] = 'Bearer $token';
+    }
+    handler.next(options);
+  }
+}
+```
+
+#### Error Handling
+
+* Create custom exception classes
+* Map HTTP errors to domain exceptions
+* Use Result/Either pattern or throw exceptions
+
+```dart
+// core/errors/exceptions.dart
+abstract class AppException implements Exception {
+  final String message;
+  const AppException(this.message);
+}
+
+class NetworkException extends AppException {
+  const NetworkException(super.message);
+}
+
+class UnauthorizedException extends AppException {
+  const UnauthorizedException() : super('Unauthorized');
+}
+
+class NotFoundException extends AppException {
+  const NotFoundException([super.message = 'Resource not found']);
+}
+
+class ServerException extends AppException {
+  const ServerException([super.message = 'Server error']);
+}
+
+// Error handling in repository
+Exception _handleError(DioException e) {
+  switch (e.type) {
+    case DioExceptionType.connectionTimeout:
+    case DioExceptionType.sendTimeout:
+    case DioExceptionType.receiveTimeout:
+      return const NetworkException('Connection timeout');
+    case DioExceptionType.badResponse:
+      final statusCode = e.response?.statusCode;
+      if (statusCode == 401) {
+        return const UnauthorizedException();
+      } else if (statusCode == 404) {
+        return const NotFoundException();
+      } else if (statusCode != null && statusCode >= 500) {
+        return const ServerException();
+      }
+      return NetworkException(e.response?.data['message'] ?? 'Unknown error');
+    default:
+      return NetworkException(e.message ?? 'Unknown network error');
+  }
+}
+```
+
+#### Request/Response Models
+
+* Use Freezed for all request/response models
+* Include JSON serialization
+* Validate data in fromJson when needed
+
+```dart
+// Request model
+@freezed
+class CreateUserRequest with _$CreateUserRequest {
+  const factory CreateUserRequest({
+    required String email,
+    required String name,
+    String? password,
+  }) = _CreateUserRequest;
+
+  factory CreateUserRequest.fromJson(Map<String, dynamic> json) =>
+      _$CreateUserRequestFromJson(json);
+}
+
+// Response model
+@freezed
+class ApiResponse<T> with _$ApiResponse<T> {
+  const factory ApiResponse({
+    required bool success,
+    required T data,
+    String? message,
+  }) = _ApiResponse<T>;
+
+  factory ApiResponse.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object?) fromJsonT,
+  ) =>
+      _$ApiResponseFromJson(json, fromJsonT);
+}
+```
+
+### gRPC Patterns (Secondary)
+
+* Use `grpc` package for gRPC communication
+* Generate Dart code from `.proto` files
+* Create service clients similar to HTTP repositories
+* Handle gRPC-specific errors (Status codes)
+
+```dart
+// gRPC client setup
+@riverpod
+UserServiceClient userServiceClient(UserServiceClientRef ref) {
+  final channel = ClientChannel(
+    AppConfig.grpcHost,
+    port: AppConfig.grpcPort,
+    options: const ChannelOptions(
+      credentials: ChannelCredentials.insecure(),
+    ),
+  );
+  return UserServiceClient(channel);
+}
+```
+
+### WebSocket Patterns (Secondary)
+
+* Use `web_socket_channel` package
+* Create WebSocket service with connection management
+* Handle reconnection logic
+* Use streams for real-time data
+
+```dart
+// WebSocket service
+@riverpod
+WebSocketService webSocketService(WebSocketServiceRef ref) {
+  return WebSocketService(ref);
+}
+
+class WebSocketService {
+  final Ref _ref;
+  WebSocketChannel? _channel;
+  StreamController<dynamic>? _controller;
+
+  WebSocketService(this._ref);
+
+  Stream<dynamic> connect(String url) {
+    _channel = WebSocketChannel.connect(Uri.parse(url));
+    _controller = StreamController<dynamic>.broadcast();
+
+    _channel!.stream.listen(
+      (data) => _controller!.add(data),
+      onError: (error) => _handleError(error),
+      onDone: () => _reconnect(),
+    );
+
+    return _controller!.stream;
+  }
+
+  void send(dynamic data) {
+    _channel?.sink.add(data);
+  }
+
+  void disconnect() {
+    _channel?.sink.close();
+    _controller?.close();
+  }
+}
+```
+
+## Code Style and Best Practices
+
+### General Rules
+
+* Always use `const` constructors when possible
+* Use `final` for immutable variables
+* Prefer explicit types for public APIs
+* Use `late` only when necessary and document why
+* Avoid `var` - use explicit types
+
+### Widget Best Practices
+
+* Extract widgets into separate files when reusable or complex
+* Use `const` widgets to improve performance
+* Prefer composition over inheritance
+* Use `Builder` widget when context is needed in callbacks
+
+```dart
+// Good: Const widget
+class UserCard extends StatelessWidget {
+  const UserCard({super.key, required this.user});
+
+  final User user;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        title: Text(user.name),
+        subtitle: Text(user.email),
+      ),
+    );
+  }
+}
+
+// Usage
+const UserCard(user: user)
+```
+
+### Error Handling
+
+* Use try-catch for async operations
+* Show user-friendly error messages
+* Log errors for debugging
+* Use Result/Either pattern for operations that can fail
+
+```dart
+// Error handling in UI
+Future<void> _loadUser() async {
+  try {
+    final user = await ref.read(userRepositoryProvider).getUser(userId);
+    // Handle success
+  } on NetworkException catch (e) {
+    // Show network error
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Network error: ${e.message}')),
+    );
+  } on UnauthorizedException {
+    // Navigate to login
+    context.go(AppRoutes.login);
+  } catch (e) {
+    // Handle unknown error
+    debugPrint('Unknown error: $e');
+  }
+}
+```
+
+### Testing Patterns
+
+* Write unit tests for business logic
+* Write widget tests for UI components
+* Write integration tests for user flows
+* Use `mockito` or `mocktail` for mocking
+* Test providers with `ProviderContainer`
+
+```dart
+// Provider test example
+void main() {
+  test('userNotifierProvider loads user correctly', () async {
+    final container = ProviderContainer(
+      overrides: [
+        userRepositoryProvider.overrideWithValue(MockUserRepository()),
+      ],
+    );
+
+    final notifier = container.read(userNotifierProvider.notifier);
+    await notifier.loadUser('123');
+
+    expect(
+      container.read(userNotifierProvider),
+      isA<UserState>().having((s) => s, 'state', isA<UserState.loaded>()),
+    );
+  });
+}
+```
+
+### Documentation
+
+* Add documentation comments for public APIs
+* Use `///` for documentation comments
+* Document parameters, return values, and exceptions
+* Include usage examples for complex APIs
+
+````dart
+/// Fetches a user by their unique identifier.
+///
+/// Throws [NotFoundException] if the user doesn't exist.
+/// Throws [NetworkException] if the network request fails.
+///
+/// Example:
+/// ```dart
+/// final user = await repository.getUser('user-123');
+/// ```
+Future<User> getUser(String id);
+````
+
+## Dependency Injection
+
+### Riverpod Provider Registration
+
+* Register all dependencies as providers
+* Use `@riverpod` annotation for code generation
+* Organize providers by feature or layer
+* Use `ProviderScope` at app root
+
+```dart
+// main.dart
+void main() {
+  runApp(
+    ProviderScope(
+      child: const MyApp(),
+    ),
+  );
+}
+
+// Provider registration
+@riverpod
+UserRepository userRepository(UserRepositoryRef ref) {
+  return UserRepositoryImpl(ref.read(apiClientProvider));
+}
+```
+
+## Platform-Specific Considerations
+
+### Multi-Platform Support
+
+* Use conditional imports for platform-specific code
+* Test on Android, iOS, and Web
+* Handle platform differences gracefully
+* Use `kIsWeb`, `Platform.isAndroid`, `Platform.isIOS` when needed
+
+```dart
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+String getPlatformName() {
+  if (kIsWeb) return 'Web';
+  if (Platform.isAndroid) return 'Android';
+  if (Platform.isIOS) return 'iOS';
+  return 'Unknown';
+}
+```
+
+## Code Generation Commands
+
+Always run these commands after modifying Freezed models or Riverpod providers:
+
+```bash
+# Generate Freezed and Riverpod code
+flutter pub run build_runner build --delete-conflicting-outputs
+
+# Watch mode for continuous generation
+flutter pub run build_runner watch --delete-conflicting-outputs
+```
+
+## Summary Checklist for AI Agents
+
+When generating Flutter code, ensure:
+
+* \[ ] Feature-first directory structure is followed
+* \[ ] Providers use Riverpod with proper naming conventions
+* \[ ] Routes use go\_router with constants
+* \[ ] Models use Freezed with JSON serialization
+* \[ ] Repositories follow the repository pattern
+* \[ ] Error handling is comprehensive
+* \[ ] Code uses `const` where possible
+* \[ ] Types are explicit for public APIs
+* \[ ] Documentation comments are included for public members
+* \[ ] Platform-specific code uses conditional imports
+* \[ ] Code generation commands are run after model changes

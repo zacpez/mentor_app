@@ -1,0 +1,662 @@
+# Technical Implementation Plan: Mentor Learning Platform
+
+**Feature ID:** `1-mentor-learning-platform`
+**Status:** Draft
+**Created:** 2026-01-29
+**Last Updated:** 2026-01-29
+**Based on Spec:** `specs/1-mentor-learning-platform/spec.md`
+
+## Executive Summary
+
+This plan outlines the technical implementation strategy for the Mentor Learning Platform, a Flutter application enabling peer-to-peer learning through video sessions with a token-based economy. The platform supports invitation-based registration, subscription management, real-time video/text chat, and organization-based user management.
+
+**Technology Stack:**
+
+* **Framework:** Flutter 3.10.4+
+* **State Management:** Riverpod
+* **Routing:** go\_router
+* **Code Generation:** Freezed
+* **Architecture:** Feature-first with Clean Architecture (presentation/domain/data layers)
+
+## Implementation Phases
+
+### Phase 1: Foundation & Core Infrastructure (Weeks 1-3)
+
+**Goal:** Establish core infrastructure, authentication, and basic data models.
+
+#### 1.1 Project Setup & Core Infrastructure
+
+* \[ ] Initialize Flutter project structure following feature-first architecture
+* \[ ] Set up Riverpod providers structure (`lib/core/providers/`)
+* \[ ] Configure go\_router with route constants (`lib/core/router/app_router.dart`)
+* \[ ] Set up Freezed code generation workflow
+* \[ ] Configure build\_runner for code generation
+* \[ ] Set up error handling infrastructure (`lib/core/errors/`)
+* \[ ] Create base network client with interceptors (`lib/core/network/`)
+* \[ ] Set up dependency injection using Riverpod
+* \[ ] Configure app theme and design system (`lib/core/theme/`)
+
+**Dependencies:** None
+**Deliverables:** Core infrastructure, routing, state management foundation
+
+#### 1.2 Authentication & User Management Foundation
+
+* \[ ] Create `auth` feature with presentation/domain/data layers
+* \[ ] Implement User entity model (Freezed) with all attributes
+* \[ ] Implement RegistrationKey entity model
+* \[ ] Create authentication repository interface (domain) and implementation (data)
+* \[ ] Implement registration key validation logic
+* \[ ] Set up email/SMS service integration interfaces
+* \[ ] Create authentication providers (Riverpod)
+* \[ ] Implement basic authentication state management
+* \[ ] Create route guards for protected routes
+
+**Dependencies:** Email/SMS service APIs
+**Deliverables:** Authentication foundation, user models, registration key system
+
+#### 1.3 Database Schema & Models
+
+* \[ ] Design database schema for all entities (User, Organization, Session, etc.)
+* \[ ] Create Freezed models for all entities:
+  * User, Organization, UserOrganization
+  * Session, ChatStream, ChatMessage
+  * Subject, TokenTransaction
+  * SubscriptionPackage, OrganizationSubscription
+  * SessionRating, RegistrationKey
+* \[ ] Set up JSON serialization for all models
+* \[ ] Create model mappers (data ↔ domain)
+* \[ ] Implement repository interfaces for all entities
+
+**Dependencies:** Backend API design
+**Deliverables:** Complete data model layer
+
+***
+
+### Phase 2: Registration & Onboarding (Weeks 4-6)
+
+**Goal:** Implement the 7-step registration flow and initial user setup.
+
+#### 2.1 Registration Flow UI
+
+* \[ ] Create `registration` feature
+* \[ ] Implement Step 1: Required fields form (email/phone, password, SSO)
+* \[ ] Implement Step 2: Verification code entry screen
+* \[ ] Implement Step 3: Subscription package selection with organization discounts
+* \[ ] Implement Step 4: Learning subjects selection screen
+* \[ ] Implement Step 5: Teaching subjects selection screen
+* \[ ] Implement Step 6: Optional fields form (lastName, nickname, profile, ad-hoc, schedule)
+* \[ ] Implement Step 7: Summary and ratings explanation screen
+* \[ ] Create multi-step form navigation and state management
+* \[ ] Implement form validation for each step
+
+**Dependencies:** Phase 1.2, 1.3
+**Deliverables:** Complete 7-step registration UI
+
+#### 2.2 Registration Backend Integration
+
+* \[ ] Implement registration API client
+* \[ ] Create registration repository
+* \[ ] Implement verification code generation and validation
+* \[ ] Integrate email/SMS service for verification codes
+* \[ ] Implement registration key validation API calls
+* \[ ] Create registration use cases (domain layer)
+* \[ ] Wire up registration flow with backend
+* \[ ] Handle registration errors and edge cases
+
+**Dependencies:** Backend API, Email/SMS services
+**Deliverables:** Functional registration flow
+
+#### 2.3 Subscription Package Selection
+
+* \[ ] Create `subscription` feature
+* \[ ] Implement SubscriptionPackage model and repository
+* \[ ] Implement OrganizationSubscription model and repository
+* \[ ] Create subscription package provider
+* \[ ] Implement discount calculation logic (highest discount per package)
+* \[ ] Create subscription package selection UI with discount display
+* \[ ] Implement subscription selection and assignment
+
+**Dependencies:** Phase 1.3
+**Deliverables:** Subscription selection with organization discounts
+
+#### 2.4 Subject Selection
+
+* \[ ] Create `subjects` feature
+* \[ ] Implement Subject model and repository
+* \[ ] Create subject library provider
+* \[ ] Implement subject browsing and search UI
+* \[ ] Create multi-select UI for learning/teaching subjects
+* \[ ] Implement subject selection persistence
+
+**Dependencies:** Phase 1.3
+**Deliverables:** Subject selection functionality
+
+***
+
+### Phase 3: User Profile & Account Settings (Weeks 7-8)
+
+**Goal:** Implement account settings management screens.
+
+#### 3.1 Account Settings Infrastructure
+
+* \[ ] Create `account_settings` feature
+* \[ ] Implement account settings providers
+* \[ ] Create navigation structure for settings screens
+* \[ ] Implement settings persistence logic
+
+**Dependencies:** Phase 1.2
+**Deliverables:** Settings infrastructure
+
+#### 3.2 Settings Screens Implementation
+
+* \[ ] **Basic Info Screen:** Email, phoneNumber, password, SSO, lastName, nickname, profile editing
+* \[ ] **Schedule Screen:** Recurring schedule widget, ad-hoc toggle, schedule management UI
+* \[ ] **Teaching Screen:** Teaching subjects management (add/remove)
+* \[ ] **Learning Screen:** Learning subjects management (add/remove)
+* \[ ] **Ratings Review Screen:** Display received ratings, history, trends, aggregates
+* \[ ] **Tokens Screen:** Balance display, transaction history, purchase CTA
+
+**Dependencies:** Phase 2.4, Phase 4 (for tokens)
+**Deliverables:** All account settings screens functional
+
+#### 3.3 Profile Management
+
+* \[ ] Implement profile update API integration
+* \[ ] Create profile editing forms with validation
+* \[ ] Implement email/phone re-verification flow
+* \[ ] Handle SSO connection/disconnection
+
+**Dependencies:** Backend API
+**Deliverables:** Profile management functionality
+
+***
+
+### Phase 4: Token Economy & Subscriptions (Weeks 9-11)
+
+**Goal:** Implement token system, subscriptions, and payment processing.
+
+#### 4.1 Token System Core
+
+* \[ ] Create `tokens` feature
+* \[ ] Implement TokenTransaction model and repository
+* \[ ] Create token balance provider
+* \[ ] Implement token transaction history provider
+* \[ ] Create token balance UI component
+* \[ ] Implement transaction history UI
+
+**Dependencies:** Phase 1.3
+**Deliverables:** Token balance and transaction tracking
+
+#### 4.2 Token Purchase Flow
+
+* \[ ] Integrate payment processing SDK (Stripe/PayPal/etc.)
+* \[ ] Create token package selection UI
+* \[ ] Implement token purchase flow
+* \[ ] Handle payment success/failure states
+* \[ ] Implement token credit on successful purchase
+* \[ ] Create purchase confirmation UI
+
+**Dependencies:** Payment processing service
+**Deliverables:** Token purchase functionality
+
+#### 4.3 Subscription Management
+
+* \[ ] Implement subscription status tracking
+* \[ ] Create subscription management UI
+* \[ ] Implement subscription upgrade/downgrade flow
+* \[ ] Create subscription renewal date tracking
+* \[ ] Implement monthly token allocation logic
+* \[ ] Create scheduled job/service for monthly allocations
+
+**Dependencies:** Backend API, scheduling service
+**Deliverables:** Subscription management and monthly allocations
+
+#### 4.4 Token Transaction Logic
+
+* \[ ] Implement session token deduction (learner)
+* \[ ] Implement session token credit (teacher)
+* \[ ] Implement cancellation refund logic
+* \[ ] Implement missed session penalty logic
+* \[ ] Create transaction recording for all token operations
+
+**Dependencies:** Phase 5 (Sessions)
+**Deliverables:** Complete token transaction system
+
+***
+
+### Phase 5: Session Management (Weeks 12-16)
+
+**Goal:** Implement session request, acceptance, and management.
+
+#### 5.1 Session Models & Infrastructure
+
+* \[ ] Create `sessions` feature
+* \[ ] Implement Session model with all statuses
+* \[ ] Create session repository
+* \[ ] Implement session state management providers
+* \[ ] Create session status transition logic
+
+**Dependencies:** Phase 1.3
+**Deliverables:** Session data layer
+
+#### 5.2 Teacher Availability Management
+
+* \[ ] Create `availability` feature
+* \[ ] Implement availability schedule model
+* \[ ] Create schedule management UI (recurring weekly schedule)
+* \[ ] Implement ad-hoc request toggle
+* \[ ] Create schedule setting widget
+* \[ ] Implement availability validation logic
+
+**Dependencies:** Phase 3.2
+**Deliverables:** Availability management
+
+#### 5.3 Session Request Flow (Learner)
+
+* \[ ] Create teacher browsing UI (filtered by subject)
+* \[ ] Implement teacher profile display
+* \[ ] Create session request form (scheduled/ad-hoc)
+* \[ ] Implement token balance check before request
+* \[ ] Create session request submission
+* \[ ] Implement request confirmation UI
+
+**Dependencies:** Phase 4.1, Phase 5.1
+**Deliverables:** Session request functionality
+
+#### 5.4 Session Acceptance Flow (Teacher)
+
+* \[ ] Create session request notification system
+* \[ ] Implement session request list UI
+* \[ ] Create session request detail view
+* \[ ] Implement accept/decline actions
+* \[ ] Implement token reservation on acceptance
+* \[ ] Create session confirmation UI
+
+**Dependencies:** Phase 4.1, Phase 5.1, Notification system
+**Deliverables:** Session acceptance functionality
+
+#### 5.5 Session Lifecycle Management
+
+* \[ ] Implement session status tracking
+* \[ ] Create session list UI (upcoming, active, past)
+* \[ ] Implement session cancellation flow
+* \[ ] Create missed session detection logic
+* \[ ] Implement cancellation/missed session token handling
+* \[ ] Create session detail view
+
+**Dependencies:** Phase 4.4
+**Deliverables:** Complete session lifecycle management
+
+***
+
+### Phase 6: Real-Time Communication (Weeks 17-22)
+
+**Goal:** Implement video chat and persistent text chat (critical path - must be integrated early).
+
+#### 6.1 Video Chat Infrastructure
+
+* \[ ] Research and select video chat SDK (Agora/Twilio Video/WebRTC)
+* \[ ] Create `video_chat` feature
+* \[ ] Integrate video chat SDK
+* \[ ] Implement video session initialization
+* \[ ] Create video session UI (camera, microphone controls)
+* \[ ] Implement video session connection management
+* \[ ] Handle video session errors and reconnection
+* \[ ] Implement session end detection
+
+**Dependencies:** Video chat SDK/service
+**Deliverables:** Functional video chat
+
+#### 6.2 Text Chat Infrastructure
+
+* \[ ] Research and select real-time messaging solution (Firebase/Socket.io/WebSocket)
+* \[ ] Create `chat` feature
+* \[ ] Implement ChatStream and ChatMessage models
+* \[ ] Create chat repository with real-time updates
+* \[ ] Implement WebSocket/real-time connection management
+* \[ ] Create chat message sending/receiving logic
+* \[ ] Implement chat persistence
+
+**Dependencies:** Real-time messaging service
+**Deliverables:** Real-time text chat infrastructure
+
+#### 6.3 Persistent Chat UI
+
+* \[ ] Create chat list UI (ordered by recency)
+* \[ ] Implement chat stream UI (message list)
+* \[ ] Create message input UI
+* \[ ] Implement session milestone markers in chat
+* \[ ] Create chat search functionality
+* \[ ] Implement chat navigation from sessions
+
+**Dependencies:** Phase 6.2
+**Deliverables:** Complete chat UI
+
+#### 6.4 Chat-Session Integration
+
+* \[ ] Implement chat stream creation on session request/scheduling
+* \[ ] Create session milestone insertion logic
+* \[ ] Implement chat persistence beyond video session
+* \[ ] Create navigation from chat to session details
+* \[ ] Implement chat access from session UI
+
+**Dependencies:** Phase 5, Phase 6.2
+**Deliverables:** Integrated chat and session system
+
+#### 6.5 Video Session Integration
+
+* \[ ] Integrate video chat with session lifecycle
+* \[ ] Implement video session start/end tracking
+* \[ ] Create video session UI within session context
+* \[ ] Implement text chat alongside video (during session)
+* \[ ] Handle session completion and token exchange
+
+**Dependencies:** Phase 5, Phase 6.1, Phase 6.2
+**Deliverables:** Complete video + text chat integration
+
+***
+
+### Phase 7: Rating System (Weeks 23-24)
+
+**Goal:** Implement session rating system.
+
+#### 7.1 Rating Infrastructure
+
+* \[ ] Create `ratings` feature
+* \[ ] Implement SessionRating model
+* \[ ] Create rating repository
+* \[ ] Implement rating submission logic
+* \[ ] Create rating lock date calculation (1 month after session)
+
+**Dependencies:** Phase 1.3, Phase 5
+**Deliverables:** Rating data layer
+
+#### 7.2 Rating UI
+
+* \[ ] Create rating submission UI (1-5 stars)
+* \[ ] Implement three rating types: studentRating, teacherRating, systemRating
+* \[ ] Create rating prompt after session completion
+* \[ ] Implement rating history view
+* \[ ] Create rating aggregate display (studentRating, teacherRating)
+
+**Dependencies:** Phase 7.1
+**Deliverables:** Rating submission and display
+
+#### 7.3 Rating Aggregation
+
+* \[ ] Implement weighted average calculation (favoring recent ratings)
+* \[ ] Create rating aggregate providers
+* \[ ] Implement separate studentRating and teacherRating aggregates
+* \[ ] Create rating trends calculation
+* \[ ] Display aggregates in user profiles
+
+**Dependencies:** Phase 7.1
+**Deliverables:** Rating aggregation system
+
+***
+
+### Phase 8: Organization Management (Weeks 25-27)
+
+**Goal:** Implement organization features and admin interfaces.
+
+#### 8.1 Organization Infrastructure
+
+* \[ ] Create `organizations` feature
+* \[ ] Implement Organization and UserOrganization models
+* \[ ] Create organization repository
+* \[ ] Implement organization membership management
+* \[ ] Create organization role checking logic (admin/member)
+
+**Dependencies:** Phase 1.3
+**Deliverables:** Organization data layer
+
+#### 8.2 Organization Admin Features
+
+* \[ ] Create organization admin UI
+* \[ ] Implement seat management (add/remove seats)
+* \[ ] Create user membership management UI
+* \[ ] Implement role assignment (admin/member)
+* \[ ] Create organization subscription discount configuration UI
+* \[ ] Implement discount rate management per package
+
+**Dependencies:** Phase 8.1, Phase 2.3
+**Deliverables:** Organization admin functionality
+
+#### 8.3 App Staff Organization Features
+
+* \[ ] Create App Staff admin UI
+* \[ ] Implement registration key generation
+* \[ ] Create invitation management UI
+* \[ ] Implement registration key expiration management
+* \[ ] Create open registration toggle (future feature placeholder)
+
+**Dependencies:** Phase 8.1, Phase 2.2
+**Deliverables:** App Staff organization management
+
+#### 8.4 Multi-Organization Support
+
+* \[ ] Implement user membership in multiple organizations
+* \[ ] Create organization switching UI
+* \[ ] Implement highest discount calculation across organizations
+* \[ ] Handle organization-specific permissions
+
+**Dependencies:** Phase 8.1, Phase 2.3
+**Deliverables:** Multi-organization functionality
+
+***
+
+### Phase 9: Notifications & Real-Time Updates (Weeks 28-29)
+
+**Goal:** Implement notification system for session events.
+
+#### 9.1 Notification Infrastructure
+
+* \[ ] Research and select notification service (Firebase Cloud Messaging/Push Notifications)
+* \[ ] Create `notifications` feature
+* \[ ] Integrate push notification service
+* \[ ] Implement notification token management
+* \[ ] Create notification types: session requests, acceptances, cancellations, token allocations
+
+**Dependencies:** Push notification service
+**Deliverables:** Notification infrastructure
+
+#### 9.2 Notification UI
+
+* \[ ] Create notification list UI
+* \[ ] Implement notification badges
+* \[ ] Create notification detail views
+* \[ ] Implement notification actions (accept/decline from notification)
+* \[ ] Create notification settings
+
+**Dependencies:** Phase 9.1
+**Deliverables:** Notification UI
+
+#### 9.3 Real-Time State Updates
+
+* \[ ] Implement real-time session status updates
+* \[ ] Create real-time token balance updates
+* \[ ] Implement real-time chat message notifications
+* \[ ] Create real-time availability updates
+
+**Dependencies:** Phase 6.2, WebSocket infrastructure
+**Deliverables:** Real-time state synchronization
+
+***
+
+### Phase 10: Polish, Testing & Optimization (Weeks 30-32)
+
+**Goal:** Finalize features, optimize performance, and ensure quality.
+
+#### 10.1 Performance Optimization
+
+* \[ ] Optimize image loading and caching
+* \[ ] Implement pagination for lists (sessions, chat, transactions)
+* \[ ] Optimize real-time connection management
+* \[ ] Implement offline support where applicable
+* \[ ] Profile and optimize slow operations
+
+**Dependencies:** All previous phases
+**Deliverables:** Optimized performance
+
+#### 10.2 Error Handling & Edge Cases
+
+* \[ ] Implement comprehensive error handling
+* \[ ] Handle network failures gracefully
+* \[ ] Implement retry logic for failed operations
+* \[ ] Create user-friendly error messages
+* \[ ] Handle edge cases from spec (missed sessions, cancellations, etc.)
+
+**Dependencies:** All previous phases
+**Deliverables:** Robust error handling
+
+#### 10.3 Testing
+
+* \[ ] Write unit tests for business logic
+* \[ ] Write widget tests for UI components
+* \[ ] Write integration tests for critical flows
+* \[ ] Test on Android, iOS, and Web platforms
+* \[ ] Perform load testing for concurrent sessions
+
+**Dependencies:** All previous phases
+**Deliverables:** Test coverage
+
+#### 10.4 UI/UX Polish
+
+* \[ ] Implement loading states throughout app
+* \[ ] Create empty states for lists
+* \[ ] Implement pull-to-refresh where appropriate
+* \[ ] Add animations and transitions
+* \[ ] Ensure accessibility compliance
+* \[ ] Polish visual design consistency
+
+**Dependencies:** All previous phases
+**Deliverables:** Polished user experience
+
+***
+
+## Technical Architecture
+
+### Feature Structure
+
+Each feature follows this structure:
+
+```
+lib/features/{feature_name}/
+├── data/
+│   ├── datasources/          # API clients, local storage
+│   ├── models/               # Freezed data models (JSON serializable)
+│   └── repositories/         # Concrete repository implementations
+├── domain/
+│   ├── entities/             # Domain entities (pure Dart, no dependencies)
+│   └── usecases/             # Business logic use cases
+└── presentation/
+    ├── pages/                # Screen widgets
+    ├── widgets/              # Feature-specific widgets
+    └── providers/            # Riverpod providers
+```
+
+### Key Technical Decisions
+
+1. **State Management:** Riverpod for all state management
+   * Providers co-located with features
+   * Use `ref.read()` for callbacks, `ref.watch()` in build methods
+   * Immutable state updates only
+
+2. **Routing:** go\_router with centralized route definitions
+   * Route constants in `lib/core/router/app_router.dart`
+   * Authentication guards in route redirects
+   * Deep linking support
+
+3. **Data Models:** Freezed for all models
+   * JSON serialization code generation
+   * Union types for state management
+   * Immutability by default
+
+4. **Repository Pattern:** Abstract repositories in domain, concrete in data
+   * Dependency injection via Riverpod
+   * Error mapping to domain exceptions
+
+5. **Real-Time Communication:**
+   * Video: Agora SDK (recommended) or Twilio Video
+   * Text Chat: Firebase Realtime Database or Socket.io
+   * Notifications: Firebase Cloud Messaging
+
+### External Service Integrations
+
+1. **Backend API:** RESTful API (to be designed)
+   * Authentication endpoints
+   * CRUD operations for all entities
+   * Real-time WebSocket for chat/notifications
+
+2. **Email Service:** SendGrid or AWS SES
+   * Registration key invitations
+   * Verification codes
+
+3. **SMS Service:** Twilio or AWS SNS
+   * Registration key invitations
+   * Verification codes
+
+4. **Payment Processing:** Stripe or PayPal
+   * Token purchases
+   * Subscription management
+
+5. **Video Chat:** Agora or Twilio Video
+   * Real-time video sessions
+   * Screen sharing (future consideration)
+
+6. **Push Notifications:** Firebase Cloud Messaging
+   * Session notifications
+   * Token allocation notifications
+
+## Risk Mitigation
+
+### High-Risk Areas
+
+1. **Video Chat Integration (Phase 6)**
+   * **Risk:** Complex integration, platform-specific issues
+   * **Mitigation:** Start early (as specified), use proven SDK, extensive testing
+   * **Contingency:** Consider fallback to simpler solution if needed
+
+2. **Real-Time Chat (Phase 6)**
+   * **Risk:** Scalability, message delivery reliability
+   * **Mitigation:** Use managed service (Firebase), implement retry logic
+   * **Contingency:** Queue-based fallback for message delivery
+
+3. **Payment Processing (Phase 4)**
+   * **Risk:** Security, compliance, payment failures
+   * **Mitigation:** Use established provider (Stripe), follow security best practices
+   * **Contingency:** Manual payment processing option
+
+4. **Token Economy Logic (Phase 4)**
+   * **Risk:** Race conditions, incorrect calculations
+   * **Mitigation:** Server-side validation, transaction logging, comprehensive tests
+   * **Contingency:** Manual adjustment tools for edge cases
+
+### Dependencies & Blockers
+
+* Backend API must be available by Phase 2
+* Video chat SDK selection and setup needed by Phase 6
+* Payment provider account setup needed by Phase 4
+* Email/SMS service accounts needed by Phase 2
+
+## Success Metrics
+
+* All functional requirements from spec implemented
+* Performance targets met (from Success Criteria section)
+* Test coverage >80% for business logic
+* Zero critical bugs in production
+* All platforms (Android, iOS, Web) functional
+
+## Next Steps
+
+1. Review and approve this plan
+2. Set up development environment and tooling
+3. Begin Phase 1 implementation
+4. Establish backend API contract (parallel work)
+5. Select and configure external services
+
+***
+
+**Plan Status:** Ready for Review
+**Estimated Total Duration:** 32 weeks (8 months)
+**Critical Path:** Phases 1 → 2 → 4 → 5 → 6 (Video Chat must be integrated early)
